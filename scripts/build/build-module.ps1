@@ -180,8 +180,11 @@ $interLogger.invoke($logname, "Running CsVerify to generate verification files",
 # Set-Location "./dist/$ModuleName"
 # Dist path
 
-$distPath = Get-ItemProperty -Path [system.io.path]::Combine((Get-Location).path, "dist", $ModuleName)
+$distPath = Get-ItemProperty -Path ([system.io.path]::Combine((Get-Location).Path, "dist", $ModuleName))
 $distPath_tools = [system.io.path]::Combine($distPath.FullName, "tools")
+if (!(Test-Path -Path $distPath_tools)) {
+    New-Item -Path $distPath_tools -ItemType Directory -Force | Out-Null
+}
 
 New-VerificationFile -RootPath "$($distPath.FullName)" -OutputPath "$distPath_tools" | Format-Table
 
@@ -189,5 +192,16 @@ $interLogger.invoke($logname, 'CsVerify generated the verification files', $fals
 
 # Test Verifications.txt
 $interLogger.invoke($logname, "Testing verification files", $false, 'info')
-Test-Verification -RootPath "$($distPath.FullName)" | Format-Table
+Test-Verification -Path "$($distPath.FullName)" | Format-Table
 $interLogger.invoke($logname, 'Verification files passed validation', $false, 'success')
+
+if ($IsLinux) {
+    $uid = (& id -u 2>$null)
+    if ($uid -eq '0') {
+        $owner = (& stat -c '%u:%g' . 2>$null)
+        if ($owner) {
+            & chown -R $owner ./dist ./build.env 2>$null
+        }
+    }
+    & chmod -R a+rX,u+w,g+w ./dist 2>$null
+}

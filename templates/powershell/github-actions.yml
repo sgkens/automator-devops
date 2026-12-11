@@ -1,0 +1,481 @@
+name: PowerShell CI (automator-devops)
+
+on:
+  push:
+    branches: [main, develop]
+    tags:
+      - 'v*.*.*-release'
+      - '*.*.*-release'
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  pester:
+    name: Pester
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/sgkens/phellams-automator:${{ vars.AUTOMATOR_VERSION || 'latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure automator-devops is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ./automator-devops)) {
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          }
+
+      - name: Run Pester tests
+        shell: pwsh
+        run: Invoke-Pester -Script ./tests/ -CI
+
+  pester_coverage:
+    name: Pester Coverage
+    needs: pester
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/sgkens/phellams-automator:${{ vars.AUTOMATOR_VERSION || 'latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure automator-devops is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ./automator-devops)) {
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          }
+
+      - name: Run Pester coverage
+        shell: pwsh
+        run: Invoke-Pester -Script ./automator-devops/scripts/test/test-pester-before-build.ps1 -CI
+
+      - name: Upload coverage artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: ./coverage.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+  psmpacker_build:
+    name: Build Module (psmpacker)
+    needs: pester
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/sgkens/phellams-automator:${{ vars.AUTOMATOR_VERSION || 'latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure automator-devops is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ./automator-devops)) {
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          }
+
+      - name: Build module
+        shell: pwsh
+        run: ./automator-devops/scripts/build/build-module.ps1
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-module
+          path: ./dist
+          retention-days: 7
+
+  analyzer:
+    name: PSScriptAnalyzer
+    needs: psmpacker_build
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/sgkens/phellams-automator:${{ vars.AUTOMATOR_VERSION || 'latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-module
+          path: ./dist
+
+      - name: Ensure automator-devops is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ./automator-devops)) {
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          }
+
+      - name: Run PSScriptAnalyzer
+        shell: pwsh
+        run: ./automator-devops/scripts/test/test-sa-before-build.ps1
+
+  nupsforge_general_nuget_package:
+    name: Build NuGet Package
+    needs: [psmpacker_build, analyzer]
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/sgkens/phellams-automator:${{ vars.AUTOMATOR_VERSION || 'latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-module
+          path: ./dist
+
+      - name: Ensure automator-devops is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ./automator-devops)) {
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          }
+
+      - name: Build NuGet package
+        shell: pwsh
+        run: ./automator-devops/scripts/build/build-package-generic-nuget.ps1
+
+      - name: Upload NuGet artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-nuget
+          path: ./dist/nuget
+          if-no-files-found: ignore
+          retention-days: 7
+
+  nupsforge_chocolatey_nupsec_file:
+    name: Build Chocolatey Nuspec
+    needs: [psmpacker_build, analyzer]
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/sgkens/phellams-automator:${{ vars.AUTOMATOR_VERSION || 'latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-module
+          path: ./dist
+
+      - name: Ensure automator-devops is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ./automator-devops)) {
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          }
+
+      - name: Build Chocolatey nuspec
+        shell: pwsh
+        run: ./automator-devops/scripts/build/build-nuspec-choco.ps1
+
+      - name: Upload Chocolatey nuspec artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-choco-nuspec
+          path: ./dist/choco
+          if-no-files-found: ignore
+          retention-days: 7
+
+  mono_chocolatey_package:
+    name: Build Chocolatey Package
+    needs: [psmpacker_build, nupsforge_chocolatey_nupsec_file, analyzer]
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/chocolatey/choco:v2.5.1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-module
+          path: ./dist
+
+      - name: Download Chocolatey nuspec artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-choco-nuspec
+          path: ./dist/choco
+
+      - name: Ensure git and automator-devops
+        shell: bash
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends git
+          if [ ! -d ./automator-devops ]; then
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          fi
+
+      - name: Build Chocolatey nupkg
+        shell: bash
+        run: |
+          chmod +x ./automator-devops/scripts/build/build-package-choco.sh
+          ./automator-devops/scripts/build/build-package-choco.sh
+
+      - name: Upload Chocolatey package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-choco
+          path: ./dist/choco
+          if-no-files-found: ignore
+          retention-days: 7
+
+  zip_build:
+    name: Build PSGallery Zip
+    needs: [nupsforge_general_nuget_package, analyzer]
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/sgkens/phellams-automator:${{ vars.AUTOMATOR_VERSION || 'latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-module
+          path: ./dist
+
+      - name: Download NuGet artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-nuget
+          path: ./dist/nuget
+
+      - name: Ensure automator-devops is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ./automator-devops)) {
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          }
+
+      - name: Build PSGallery zip
+        shell: pwsh
+        run: ./automator-devops/scripts/build/build-package-psgallery.ps1
+
+      - name: Upload PSGallery zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-psgal
+          path: ./dist/psgal
+          if-no-files-found: ignore
+          retention-days: 7
+
+  release_github:
+    name: GitHub Release
+    needs: [psmpacker_build, zip_build, nupsforge_general_nuget_package, mono_chocolatey_package]
+    if: startsWith(github.ref, 'refs/tags/') && endsWith(github.ref, '-release')
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/sgkens/phellams-automator:${{ vars.AUTOMATOR_VERSION || 'latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download dist module
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-module
+          path: ./dist
+
+      - name: Download NuGet artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-nuget
+          path: ./dist/nuget
+
+      - name: Download Chocolatey artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-choco
+          path: ./dist/choco
+
+      - name: Download PSGallery zip
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-psgal
+          path: ./dist/psgal
+
+      - name: Ensure automator-devops is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ./automator-devops)) {
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          }
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./automator-devops/scripts/release/release-from-tag-github.ps1
+
+  codecov_release_coverage:
+    name: Upload Codecov Coverage
+    needs: pester_coverage
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/sgkens/phellams-automator:${{ vars.AUTOMATOR_VERSION || 'latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download coverage artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage
+          path: .
+
+      - name: Ensure automator-devops is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ./automator-devops)) {
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          }
+
+      - name: Publish Codecov report
+        shell: pwsh
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        run: ./automator-devops/scripts/release/release-codecov-report.ps1
+
+  upload_psgallery:
+    name: Deploy to PowerShell Gallery
+    needs: [psmpacker_build, zip_build, release_github]
+    if: startsWith(github.ref, 'refs/tags/') && endsWith(github.ref, '-release')
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/sgkens/phellams-automator:${{ vars.AUTOMATOR_VERSION || 'latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download dist module
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-module
+          path: ./dist
+
+      - name: Download PSGallery zip
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-psgal
+          path: ./dist/psgal
+
+      - name: Ensure automator-devops is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ./automator-devops)) {
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          }
+
+      - name: Publish to PowerShell Gallery
+        shell: pwsh
+        env:
+          PSGAL_API_KEY: ${{ secrets.PSGAL_API_KEY }}
+        run: ./automator-devops/scripts/deploy/deploy-psgallary.ps1
+
+  upload_chocolatey:
+    name: Deploy to Chocolatey
+    needs: [psmpacker_build, mono_chocolatey_package, release_github, upload_psgallery]
+    if: startsWith(github.ref, 'refs/tags/') && endsWith(github.ref, '-release')
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/chocolatey/choco:v2.5.1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download dist module
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-module
+          path: ./dist
+
+      - name: Download Chocolatey artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-choco
+          path: ./dist/choco
+
+      - name: Ensure git and automator-devops
+        shell: bash
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends git
+          if [ ! -d ./automator-devops ]; then
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          fi
+
+      - name: Publish to Chocolatey
+        shell: bash
+        env:
+          CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
+        run: |
+          chmod +x ./automator-devops/scripts/deploy/deploy-choco.sh
+          ./automator-devops/scripts/deploy/deploy-choco.sh
+
+  generate_runtime_badge:
+    name: Generate Runtime Badge
+    needs: psmpacker_build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/sgkens/phellams-automator:${{ vars.AUTOMATOR_VERSION || 'latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure automator-devops is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ./automator-devops)) {
+            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+          }
+
+      - name: Generate runtime badges
+        shell: pwsh
+        run: |
+          $runtime = & ./automator-devops/scripts/notify/Calculate-Runtime.ps1
+          ./automator-devops/scripts/notify/Generate-Badge.ps1 -Label 'runtime' -Message $runtime -Style 'flat' -IncludeIcon -LabelColor '#555' -MessageColor '#007acc' -OutputPath 'runtime-badge-flat.svg'
+          ./automator-devops/scripts/notify/Generate-Badge.ps1 -Label 'runtime' -Message $runtime -Style 'for-the-badge' -IncludeIcon -LabelColor '#555' -MessageColor '#007acc' -OutputPath 'runtime-badge-for-the-badge.svg'
+
+      - name: Upload runtime badge artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-badges
+          path: |
+            runtime-badge-flat.svg
+            runtime-badge-for-the-badge.svg
