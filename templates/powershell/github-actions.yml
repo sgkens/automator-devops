@@ -29,7 +29,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path ./automator-devops)) {
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           }
 
       - name: Run Pester tests
@@ -52,7 +52,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path ./automator-devops)) {
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           }
 
       - name: Run Pester coverage
@@ -85,7 +85,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path ./automator-devops)) {
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           }
 
       - name: Build module
@@ -121,7 +121,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path ./automator-devops)) {
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           }
 
       - name: Run PSScriptAnalyzer
@@ -150,7 +150,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path ./automator-devops)) {
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           }
 
       - name: Build NuGet package
@@ -187,7 +187,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path ./automator-devops)) {
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           }
 
       - name: Build Chocolatey nuspec
@@ -231,7 +231,7 @@ jobs:
         run: |
           apt-get update && apt-get install -y --no-install-recommends git
           if [ ! -d ./automator-devops ]; then
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           fi
 
       - name: Build Chocolatey nupkg
@@ -276,7 +276,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path ./automator-devops)) {
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           }
 
       - name: Build PSGallery zip
@@ -332,7 +332,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path ./automator-devops)) {
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           }
 
       - name: Create GitHub Release
@@ -362,7 +362,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path ./automator-devops)) {
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           }
 
       - name: Publish Codecov report
@@ -398,7 +398,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path ./automator-devops)) {
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           }
 
       - name: Publish to PowerShell Gallery
@@ -436,7 +436,7 @@ jobs:
         run: |
           apt-get update && apt-get install -y --no-install-recommends git
           if [ ! -d ./automator-devops ]; then
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           fi
 
       - name: Publish to Chocolatey
@@ -462,7 +462,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path ./automator-devops)) {
-            git clone https://github.com/phellams/automator-devops.git ./automator-devops
+            git clone https://github.com/sgkens/automator-devops.git ./automator-devops
           }
 
       - name: Generate runtime badges

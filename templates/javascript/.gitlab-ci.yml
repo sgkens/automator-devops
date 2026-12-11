@@ -285,7 +285,7 @@ generate:generic:release:metadata:
   before_script:
     - echo "🔵 Preparing release notes generation..."
     # pull in automator scripts
-    - git clone https://gitlab.com/phellams/automator-devops.git
+    - git clone https://gitlab.com/sgkens/automator-devops.git
     # fetch full git history for accurate release notes
     - git fetch --unshallow
   rules:

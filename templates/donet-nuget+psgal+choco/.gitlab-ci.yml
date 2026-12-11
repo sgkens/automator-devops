@@ -15,7 +15,7 @@ default:
   before_script:
       - |
         git fetch --all
-        git clone https://gitlab.com/phellams/automator-devops.git
+        git clone https://gitlab.com/sgkens/automator-devops.git
 
 # ______________________________________________________
 # ########| @Define the stages of the pipeline |########
@@ -156,7 +156,7 @@ mono_chocolatey_package:
       echo "Install git cli"
       apt-get update
       apt-get install -y git
-      git clone https://gitlab.com/phellams/automator-devops.git
+      git clone https://gitlab.com/sgkens/automator-devops.git
   script:
     - |
       chmod +x ./automator-devops/scripts/build/build-package-choco.sh || exit 1
@@ -325,7 +325,7 @@ upload_chocolatey:
       echo "Install git cli"
       apt-get update
       apt-get install -y git
-      git clone https://gitlab.com/phellams/automator-devops.git
+      git clone https://gitlab.com/sgkens/automator-devops.git
   script:
     - |
       chmod +x ./automator-devops/scripts/deploy/deploy-choco.sh || exit 1
